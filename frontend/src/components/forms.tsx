@@ -25,14 +25,14 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 // --------------------------------------------------------------------------- giriş / kayıt
 
-export function AuthForm({ mode, next }: { mode: "giris" | "kayit"; next?: string }) {
-  const isRegister = mode === "kayit";
+export function AuthForm({ mode, next }: { mode: "giris" | "kullanici-olustur"; next?: string }) {
+  const isRegister = mode === "kullanici-olustur";
   const [state, run, pending] = useActionState<FormState, FormData>(
     isRegister ? actions.registerAction : actions.loginAction,
     {},
   );
   const v = state.values ?? {};
-  const other = isRegister ? "/giris" : "/kayit";
+  const other = isRegister ? "/giris" : "/kullanici-olustur";
   const otherHref = next ? `${other}?sonra=${encodeURIComponent(next)}` : other;
   return (
     <form action={run} className="flex flex-col gap-4">
@@ -47,7 +47,7 @@ export function AuthForm({ mode, next }: { mode: "giris" | "kayit"; next?: strin
           <input name="email" type="email" required autoComplete="email" defaultValue={v.email} className="input" />
         </Field>
         {isRegister && (
-          <Field label="Telefon (isteğe bağlı)" hint="Nöbetteyken alarmda aranacağınız numara. Sonra da ekleyebilirsiniz.">
+          <Field label="Telefon" hint="Nöbetteyken alarmda aranacak numara. Daha sonra profilden de eklenebilir.">
             <input name="phone" type="tel" autoComplete="tel" placeholder="0555 111 22 33" defaultValue={v.phone} className="input" />
           </Field>
         )}
@@ -70,12 +70,11 @@ export function AuthForm({ mode, next }: { mode: "giris" | "kayit"; next?: strin
       </fieldset>
       <FormMessage state={state} />
       <button type="submit" className="btn" disabled={pending}>
-        {pending ? "Lütfen bekleyin…" : isRegister ? "Hesap oluştur" : "Giriş yap"}
+        {pending ? "Lütfen bekleyin…" : isRegister ? "Kullanıcı oluştur" : "Giriş yap"}
       </button>
-      <p className="text-center text-sm text-muted">
-        {isRegister ? "Zaten hesabınız var mı? " : "Hesabınız yok mu? "}
-        <Link href={otherHref} className="text-brand underline">
-          {isRegister ? "Giriş yapın" : "Kayıt olun"}
+      <p className="text-center text-sm">
+        <Link href={otherHref} className="text-muted hover:text-brand">
+          {isRegister ? "← Girişe dön" : "Kullanıcı oluştur"}
         </Link>
       </p>
     </form>
@@ -161,7 +160,7 @@ export function AddMemberForm({ slug, canGrantAdmin }: { slug: string; canGrantA
     <form action={run} className="flex flex-col gap-3">
       <fieldset className="flex flex-col gap-3 sm:flex-row sm:items-end" disabled={pending}>
         <div className="flex-1">
-          <Field label="E-posta" hint="Kişinin önce Purpleline'a kayıt olmuş olması gerekir.">
+          <Field label="E-posta" hint="Kişinin Purpleline kullanıcısı olması gerekir.">
             <input name="email" type="email" required defaultValue={state.values?.email} className="input" key={state.ok} />
           </Field>
         </div>

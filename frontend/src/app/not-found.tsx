@@ -7,7 +7,7 @@ export default function NotFound() {
       <h1 className="mt-4 text-xl font-semibold">Sayfa bulunamadı</h1>
       <p className="mt-2 text-muted">Aradığınız sayfa yok ya da bu ekibe erişiminiz yok.</p>
       <Link href="/ekipler" className="btn mt-6">
-        Ekiplerime dön
+        Ekiplere dön
       </Link>
     </div>
   );

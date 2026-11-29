@@ -6,7 +6,7 @@ import { getOnCall, getTeams, type OnCall, type Team } from "@/lib/api";
 import { ROLE_LABEL, fmtTime } from "@/lib/format";
 import { requireUser } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Ekiplerim" };
+export const metadata: Metadata = { title: "Ekipler" };
 
 export default function TeamsPage() {
   return (
@@ -27,8 +27,8 @@ async function TeamsContent() {
   return (
     <div className="flex flex-col gap-10">
       <div>
-        <h1 className="text-2xl font-bold">Ekiplerim</h1>
-        <p className="mt-1 text-muted">Merhaba {user.name.split(" ")[0]}, üyesi olduğunuz ekipler ve şu anki nöbetçileri.</p>
+        <h1 className="text-2xl font-bold">Ekipler</h1>
+        <p className="mt-1 text-muted">Üyesi olduğunuz ekipler ve şu anki nöbetçileri.</p>
       </div>
 
       {!user.phone && (
@@ -42,7 +42,7 @@ async function TeamsContent() {
 
       {teams.length === 0 ? (
         <div className="card text-center text-muted">
-          Henüz bir ekibe üye değilsiniz. Aşağıdan yeni bir ekip kurabilir ya da ekip yöneticinizden sizi{" "}
+          Henüz bir ekibe üye değilsiniz. Yeni bir ekip oluşturabilir ya da ekip yöneticinizden sizi{" "}
           <b className="text-foreground">{user.email}</b> adresiyle eklemesini isteyebilirsiniz.
         </div>
       ) : (
@@ -56,8 +56,8 @@ async function TeamsContent() {
       )}
 
       <section className="card">
-        <h2 className="text-lg font-semibold">Yeni ekip kur</h2>
-        <p className="mb-4 mt-1 text-sm text-muted">Ekibi kuran kişi ekibin kurucusu olur ve üyeleri o ekler.</p>
+        <h2 className="text-lg font-semibold">Yeni ekip oluştur</h2>
+        <p className="mb-4 mt-1 text-sm text-muted">Ekibi oluşturan kişi ekibin kurucusu olur; üyeleri ve yöneticileri o belirler.</p>
         <CreateTeamForm />
       </section>
     </div>

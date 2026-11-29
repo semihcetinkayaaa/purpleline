@@ -30,7 +30,7 @@ async function TeamHeader({ params }: { params: Promise<{ slug: string }> }) {
   return (
     <div className="mb-6">
       <Link href="/ekipler" className="text-sm text-muted hover:text-foreground">
-        ← Ekiplerim
+        ← Ekipler
       </Link>
       <div className="mb-4 mt-2 flex flex-wrap items-end justify-between gap-2">
         <div>

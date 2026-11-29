@@ -29,7 +29,7 @@ export async function registerAction(_prev: FormState, fd: FormData): Promise<Fo
     const res = await api.register({ ...values, phone: values.phone || null, password });
     await setSessionCookie(res.token, res.expires_at);
   } catch (e) {
-    return { values, error: message(e, "Kayıt yapılamadı.") };
+    return { values, error: message(e, "Kullanıcı oluşturulamadı.") };
   }
   redirect(safeNext(str(fd, "sonra")));
 }
