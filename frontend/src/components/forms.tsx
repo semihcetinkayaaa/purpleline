@@ -108,7 +108,19 @@ export function CreateTeamForm() {
 
 const TIMEZONES = ["Europe/Istanbul", "Europe/London", "Europe/Berlin", "Europe/Amsterdam", "UTC", "America/New_York", "Asia/Dubai"];
 
-export function TeamSettingsForm({ slug, name, timezone }: { slug: string; name: string; timezone: string }) {
+export function TeamSettingsForm({
+  slug,
+  name,
+  timezone,
+  leaderId,
+  members,
+}: {
+  slug: string;
+  name: string;
+  timezone: string;
+  leaderId: number | null;
+  members: Member[];
+}) {
   const [state, run, pending] = useActionState<FormState, FormData>(actions.updateTeamAction.bind(null, slug), {});
   const zones = TIMEZONES.includes(timezone) ? TIMEZONES : [timezone, ...TIMEZONES];
   return (
@@ -124,6 +136,22 @@ export function TeamSettingsForm({ slug, name, timezone }: { slug: string; name:
             ))}
           </select>
         </Field>
+        <div className="sm:col-span-2">
+          <Field
+            label="Takım lideri"
+            hint="Alarmda birincil ve yedek nöbetçiye ulaşılamazsa takım lideri aranır. Telefon numarası kayıtlı olmalı."
+          >
+            <select name="leader" defaultValue={leaderId ?? ""} className="input">
+              <option value="">Takım lideri yok</option>
+              {members.map((m) => (
+                <option key={m.user_id} value={m.user_id}>
+                  {m.name}
+                  {m.phone ? "" : " (telefon yok)"}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
       </fieldset>
       <FormMessage state={state} />
       <div>

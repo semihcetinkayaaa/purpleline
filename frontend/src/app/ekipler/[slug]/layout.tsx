@@ -36,7 +36,8 @@ async function TeamHeader({ params }: { params: Promise<{ slug: string }> }) {
         <div>
           <h1 className="text-2xl font-bold">{team.name}</h1>
           <p className="text-sm text-muted">
-            {team.member_count} üye · rolünüz: {ROLE_LABEL[team.my_role]} · {team.timezone}
+            {team.member_count} üye · takım lideri: {team.leader ? team.leader.name : "atanmamış"} · rolünüz:{" "}
+            {ROLE_LABEL[team.my_role]} · {team.timezone}
           </p>
         </div>
       </div>

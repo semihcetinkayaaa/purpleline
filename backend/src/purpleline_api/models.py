@@ -69,9 +69,12 @@ class Team(Base):
     name: Mapped[str] = mapped_column(String(100))
     slug: Mapped[str] = mapped_column(String(60), unique=True)  # adreste görünen kısa ad, ör. "bilet-ops"
     timezone: Mapped[str] = mapped_column(String(64), default="Europe/Istanbul", server_default="Europe/Istanbul")
+    # Takım lideri: nöbetçilere ulaşılamazsa alarm akışının arayacağı kişi (ekip üyesi olmalı)
+    leader_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     memberships: Mapped[list["Membership"]] = relationship(back_populates="team", cascade="all, delete-orphan")
+    leader: Mapped["User | None"] = relationship(foreign_keys=[leader_id])
 
 
 class Membership(Base):

@@ -100,6 +100,8 @@ class TeamIn(BaseModel):
 class TeamUpdate(BaseModel):
     name: TeamName | None = None
     timezone: str | None = None
+    leader_user_id: int | None = None  # takım lideri (ekip üyesi olmalı)
+    clear_leader: bool = False  # takım liderini kaldırmak için
 
     @field_validator("timezone")
     @classmethod
@@ -107,11 +109,18 @@ class TeamUpdate(BaseModel):
         return _check_tz(v) if v else None
 
 
+class LeaderOut(BaseModel):
+    user_id: int
+    name: str
+    phone: str | None
+
+
 class TeamOut(BaseModel):
     id: int
     name: str
     slug: str
     timezone: str
+    leader: LeaderOut | None
     my_role: TeamRole
     member_count: int
     created_at: datetime
@@ -137,7 +146,8 @@ class RoleIn(BaseModel):
 
 def _team_out(session: Session, team: Team, role: TeamRole) -> TeamOut:
     count = session.scalar(select(func.count()).select_from(Membership).where(Membership.team_id == team.id)) or 0
-    return TeamOut(id=team.id, name=team.name, slug=team.slug, timezone=team.timezone, my_role=role,
+    leader = LeaderOut(user_id=team.leader.id, name=team.leader.name, phone=team.leader.phone) if team.leader else None
+    return TeamOut(id=team.id, name=team.name, slug=team.slug, timezone=team.timezone, leader=leader, my_role=role,
                    member_count=count, created_at=team.created_at)
 
 
@@ -197,7 +207,15 @@ def update_team(slug: str, body: TeamUpdate, user: CurrentUser, session: Session
         team.name = body.name
     if body.timezone is not None:
         team.timezone = body.timezone
+    if body.clear_leader:
+        team.leader_id = None
+    elif body.leader_user_id is not None:
+        if not session.scalar(select(Membership.id).where(Membership.team_id == team.id,
+                                                          Membership.user_id == body.leader_user_id)):
+            raise HTTPException(400, "Takım lideri bu ekibin üyesi olmalı")
+        team.leader_id = body.leader_user_id
     session.commit()
+    session.refresh(team)
     return _team_out(session, team, m.role)
 
 
@@ -274,6 +292,8 @@ def remove_member(slug: str, user_id: int, user: CurrentUser, session: SessionDe
     if upcoming:
         raise HTTPException(409, f"Bu kişinin {upcoming} aktif ya da gelecek vardiyası var. "
                                  "Önce vardiyaları başka birine aktarın ya da silin.")
+    if team.leader_id == user_id:  # ekipten ayrılan kişi takım lideri olamaz
+        team.leader_id = None
     session.delete(m)
     session.commit()
     log.info("member_removed", extra={"team_id": team.id, "user_id": user_id, "by": user.id})

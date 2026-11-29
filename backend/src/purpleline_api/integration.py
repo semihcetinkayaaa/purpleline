@@ -24,7 +24,7 @@ from purpleline_api import oncall
 from purpleline_api.auth import bearer, hash_token
 from purpleline_api.db import get_session
 from purpleline_api.models import ApiToken, ShiftLevel, Team
-from purpleline_api.shifts import GapOut, ShiftOut, as_aware, shift_out
+from purpleline_api.shifts import GapOut, PersonOut, ShiftOut, as_aware, shift_out
 
 router = APIRouter(prefix="/api/v1", tags=["entegrasyon"])
 log = logging.getLogger("purpleline_api.integration")
@@ -66,7 +66,9 @@ class OnCallV1(BaseModel):
     at: datetime
     primary: ShiftOut | None
     secondary: ShiftOut | None
-    # Alarm akışı için kısayol: aranacak ilk kişi (birincil yoksa yedek) ve numarası
+    # Takım lideri: nöbetçilere ulaşılamazsa aranacak kişi (ayarlanmamışsa boş)
+    leader: PersonOut | None
+    # Alarm akışı için kısayol: aranacak ilk kişi (birincil; telefonu yoksa yedek; o da yoksa takım lideri)
     call_name: str | None
     call_phone: str | None
     next: list[ShiftOut]
@@ -107,11 +109,14 @@ def oncall_now(team: TokenTeam, session: SessionDep,
     when = as_aware(at, team) if at else datetime.now(UTC)
     cur = oncall.on_call_at(session, team.id, when)
     p, s = cur[ShiftLevel.PRIMARY], cur[ShiftLevel.SECONDARY]
-    first = next((x for x in (p, s) if x is not None and x.user.phone), None)
+    first = next((x.user for x in (p, s) if x is not None and x.user.phone), None)
+    if first is None and team.leader and team.leader.phone:  # nöbetçi yoksa ya da telefonsuzsa takım lideri
+        first = team.leader
     return OnCallV1(
         team=_team_info(team), at=when,
         primary=shift_out(p) if p else None, secondary=shift_out(s) if s else None,
-        call_name=first.user.name if first else None, call_phone=first.user.phone if first else None,
+        leader=PersonOut(user_id=team.leader.id, name=team.leader.name, phone=team.leader.phone) if team.leader else None,
+        call_name=first.name if first else None, call_phone=first.phone if first else None,
         next=[shift_out(x) for x in oncall.next_shifts(session, team.id, when, 3)],
     )
 

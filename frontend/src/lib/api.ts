@@ -13,6 +13,7 @@ export type Team = {
   name: string;
   slug: string;
   timezone: string;
+  leader: { user_id: number; name: string; phone: string | null } | null;
   my_role: Role;
   member_count: number;
   created_at: string;
@@ -128,7 +129,11 @@ export const getTeams = (token: string) => json<Team[]>("/teams", { token });
 export const createTeam = (token: string, data: { name: string; slug?: string | null }) =>
   json<Team>("/teams", { method: "POST", token, body: body(data) });
 export const getTeam = (token: string, slug: string) => json<Team>(t(slug), { token });
-export const updateTeam = (token: string, slug: string, data: { name?: string; timezone?: string }) =>
+export const updateTeam = (
+  token: string,
+  slug: string,
+  data: { name?: string; timezone?: string; leader_user_id?: number; clear_leader?: boolean },
+) =>
   json<Team>(t(slug), { method: "PATCH", token, body: body(data) });
 export const deleteTeam = (token: string, slug: string) => send(t(slug), { method: "DELETE", token });
 

@@ -240,3 +240,37 @@ def test_token_is_scoped_to_its_team(client, make_user):
     assert client.get("/api/v1/oncall", headers={"X-Api-Key": t1}).json()["team"]["slug"] == "bir"
     # başka ekibin anahtar listesine/iptaline erişilemez
     assert client.get("/teams/bir/tokens", headers=h2).status_code == 404
+
+
+# --------------------------------------------------------------------------- takım lideri
+
+
+def test_team_leader(client, make_user):
+    owner, a, b, bh = _team_with_members(client, make_user)  # Ayşe telefonlu, Burak telefonsuz
+    _, outsider, _ = make_user(email="disari@ornek.com")
+    assert client.get("/teams/ekip", headers=owner).json()["leader"] is None
+    # sadece yönetici atar; lider ekip üyesi olmalı
+    assert client.patch("/teams/ekip", headers=bh, json={"leader_user_id": a["id"]}).status_code == 403
+    assert client.patch("/teams/ekip", headers=owner, json={"leader_user_id": outsider["id"]}).status_code == 400
+    r = client.patch("/teams/ekip", headers=owner, json={"leader_user_id": a["id"]})
+    assert r.status_code == 200 and r.json()["leader"]["name"] == "Ayşe"
+    assert client.get("/teams", headers=bh).json()[0]["leader"]["phone"] == "+905550000002"
+    # entegrasyon: lider döner; nöbetçi yokken aranacak kişi lider
+    token = client.post("/teams/ekip/tokens", headers=owner, json={"name": "n8n"}).json()["token"]
+    oc = client.get("/api/v1/oncall", headers={"X-Api-Key": token}).json()
+    assert oc["primary"] is None and oc["leader"]["name"] == "Ayşe"
+    assert oc["call_name"] == "Ayşe" and oc["call_phone"] == "+905550000002"
+    # nöbetçi varsa (telefonlu) aranacak kişi nöbetçidir, lider yine listede
+    client.post("/teams/ekip/shifts", headers=owner, json={"user_id": owner_id(client, owner), "starts_at": iso(hour(-1)), "ends_at": iso(hour(3))})
+    oc = client.get("/api/v1/oncall", headers={"X-Api-Key": token}).json()
+    assert oc["call_name"] == "Kurucu" and oc["leader"]["name"] == "Ayşe"
+    # lider ekipten ayrılınca liderlik boşalır
+    assert client.delete(f"/teams/ekip/members/{a['id']}", headers=owner).status_code == 204
+    assert client.get("/teams/ekip", headers=owner).json()["leader"] is None
+    # liderliği kaldırma
+    client.patch("/teams/ekip", headers=owner, json={"leader_user_id": b["id"]})
+    assert client.patch("/teams/ekip", headers=owner, json={"clear_leader": True}).json()["leader"] is None
+
+
+def owner_id(client, headers) -> int:
+    return client.get("/auth/me", headers=headers).json()["id"]

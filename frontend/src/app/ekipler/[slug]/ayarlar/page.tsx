@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { DeleteTeamForm, TeamSettingsForm } from "@/components/forms";
+import { getMembers } from "@/lib/api";
 import { loadTeam } from "@/lib/team";
 
 export const metadata: Metadata = { title: "Ekip ayarları" };
@@ -16,13 +17,14 @@ export default function SettingsPage({ params }: PageProps<"/ekipler/[slug]/ayar
 
 async function Settings({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { team, isAdmin } = await loadTeam(slug, `/ekipler/${slug}/ayarlar`);
+  const { token, team, isAdmin } = await loadTeam(slug, `/ekipler/${slug}/ayarlar`);
   if (!isAdmin) notFound();
+  const members = await getMembers(token, slug);
   return (
     <div className="flex flex-col gap-6">
       <section className="card">
         <h2 className="mb-4 text-lg font-semibold">Ekip bilgileri</h2>
-        <TeamSettingsForm slug={slug} name={team.name} timezone={team.timezone} />
+        <TeamSettingsForm slug={slug} name={team.name} timezone={team.timezone} leaderId={team.leader?.user_id ?? null} members={members} />
       </section>
       {team.my_role === "owner" && (
         <section className="rounded-2xl border border-danger/40 p-5">

@@ -49,7 +49,10 @@ async function Members({ params }: { params: Promise<{ slug: string }> }) {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">
-                    {m.name} {self && <span className="text-xs text-muted">(siz)</span>}
+                    {m.name} {self && <span className="text-xs text-muted">(siz)</span>}{" "}
+                    {team.leader?.user_id === m.user_id && (
+                      <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs text-brand">Takım lideri</span>
+                    )}
                   </p>
                   <p className="truncate text-sm text-muted">
                     {m.email} ·{" "}

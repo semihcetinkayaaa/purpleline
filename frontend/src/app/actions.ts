@@ -102,8 +102,13 @@ export async function createTeamAction(_prev: FormState, fd: FormData): Promise<
 
 export async function updateTeamAction(slug: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const token = await requireToken();
+  const leader = str(fd, "leader");
   try {
-    await api.updateTeam(token, slug, { name: str(fd, "name"), timezone: str(fd, "timezone") || undefined });
+    await api.updateTeam(token, slug, {
+      name: str(fd, "name"),
+      timezone: str(fd, "timezone") || undefined,
+      ...(leader ? { leader_user_id: Number(leader) } : { clear_leader: true }),
+    });
   } catch (e) {
     return { error: message(e, "Ekip bilgileri kaydedilemedi.") };
   }
