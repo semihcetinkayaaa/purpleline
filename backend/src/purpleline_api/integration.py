@@ -3,12 +3,14 @@
 Kimlik doğrulama: ekibin entegrasyon anahtarı (pl_...), şu iki başlıktan biriyle:
     Authorization: Bearer pl_...
     X-Api-Key: pl_...
-Anahtar tek bir ekibe bağlıdır ve SADECE OKUR; ekip adı adreste geçmez.
+Anahtar tek bir ekibe bağlıdır; ekip adı adreste geçmez. Varsayılan olarak SADECE OKUR.
+"Alarm geçmişi yazabilir" izni açık anahtarlar alarm geçmişine kayıt da ekleyebilir.
 
 Uç noktalar:
     GET /api/v1/oncall            Şu an (ya da ?at=...) birincil ve yedek nöbetçi, telefonlarıyla
     GET /api/v1/shifts?start&end  Bir aralıktaki vardiyalar (varsayılan: şimdiden 7 gün)
     GET /api/v1/gaps?start&end    Nöbetçisi olmayan aralıklar (varsayılan: şimdiden 7 gün, birincil)
+    (alarm geçmişi uçları: purpleline_api/alarms.py)
 """
 
 import logging
@@ -32,11 +34,11 @@ SessionDep = Annotated[Session, Depends(get_session)]
 MAX_RANGE = timedelta(days=31)
 
 
-def get_token_team(
+def get_token(
     session: SessionDep,
     authorization: Annotated[str | None, Header()] = None,
     x_api_key: Annotated[str | None, Header()] = None,
-) -> Team:
+) -> ApiToken:
     raw = bearer(authorization) or (x_api_key or "").strip()
     if not raw.startswith("pl_") or not 20 <= len(raw) <= 100:
         raise HTTPException(401, "Geçerli bir entegrasyon anahtarı gerekli (Authorization: Bearer pl_... ya da X-Api-Key)")
@@ -49,10 +51,24 @@ def get_token_team(
     if t.last_used_at is None or now - t.last_used_at > timedelta(minutes=1):  # her istekte yazmamak için
         t.last_used_at = now
         session.commit()
-    return t.team
+    return t
+
+
+Token = Annotated[ApiToken, Depends(get_token)]
+
+
+def get_token_team(token: Token) -> Team:
+    return token.team
+
+
+def get_writer_team(token: Token) -> Team:
+    if not token.can_write_alarms:
+        raise HTTPException(403, "Bu anahtarın alarm geçmişine yazma izni yok (Purpleline > Entegrasyon)")
+    return token.team
 
 
 TokenTeam = Annotated[Team, Depends(get_token_team)]
+WriterTeam = Annotated[Team, Depends(get_writer_team)]
 
 
 class TeamInfo(BaseModel):

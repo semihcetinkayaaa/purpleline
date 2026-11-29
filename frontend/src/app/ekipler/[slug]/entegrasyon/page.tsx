@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { revokeTokenAction } from "@/app/actions";
+import { revokeTokenAction, setTokenWriteAction } from "@/app/actions";
 import { TokenForm } from "@/components/forms";
 import { ConfirmButton } from "@/components/ui";
 import { getTokens } from "@/lib/api";
@@ -33,7 +33,8 @@ async function Integration({ params }: { params: Promise<{ slug: string }> }) {
         <h2 className="text-lg font-semibold">Entegrasyon anahtarları</h2>
         <p className="mb-4 mt-1 text-sm text-muted">
           n8n alarm akışı ve sesli agent bu ekibin nöbetçi bilgisini bu anahtarlarla okur. Anahtarlar sadece bu ekibe
-          bağlıdır ve <b>sadece okuma</b> yapabilir.
+          bağlıdır ve varsayılan olarak <b>sadece okuma</b> yapabilir. n8n alarm akışının anahtarına{" "}
+          <b>alarm geçmişi yazma</b> izni verin; görüşme sonuçları Alarmlar sekmesine işlenir.
         </p>
         <TokenForm slug={slug} />
       </section>
@@ -50,12 +51,31 @@ async function Integration({ params }: { params: Promise<{ slug: string }> }) {
                   <p className="font-medium">
                     {t.name}{" "}
                     {t.revoked && <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs text-danger">iptal edildi</span>}
+                    {!t.revoked && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-xs ${t.can_write_alarms ? "bg-brand-soft text-brand" : "bg-card text-muted"}`}
+                      >
+                        {t.can_write_alarms ? "okur + alarm geçmişi yazar" : "sadece okur"}
+                      </span>
+                    )}
                   </p>
                   <p className="text-xs text-muted">
                     <span className="font-mono">{t.prefix}…</span> · oluşturuldu {fmtDateTime(t.created_at, tz)} ·{" "}
                     {t.last_used_at ? `son kullanım ${fmtDateTime(t.last_used_at, tz)}` : "hiç kullanılmadı"}
                   </p>
                 </div>
+                {!t.revoked && (
+                  <ConfirmButton
+                    action={setTokenWriteAction.bind(null, slug, t.id, !t.can_write_alarms)}
+                    label={t.can_write_alarms ? "Yazma iznini kaldır" : "Alarm yazma izni ver"}
+                    confirm={
+                      t.can_write_alarms
+                        ? `"${t.name}" anahtarı artık alarm geçmişine yazamayacak. Devam edilsin mi?`
+                        : `"${t.name}" anahtarı alarm geçmişine kayıt ekleyebilecek (n8n alarm akışı için). Devam edilsin mi?`
+                    }
+                    className="btn-ghost"
+                  />
+                )}
                 {!t.revoked && (
                   <ConfirmButton
                     action={revokeTokenAction.bind(null, slug, t.id)}

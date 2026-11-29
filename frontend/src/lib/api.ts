@@ -54,7 +54,41 @@ export type ApiToken = {
   created_at: string;
   last_used_at: string | null;
   revoked: boolean;
+  can_write_alarms: boolean;
 };
+
+export type AlarmStatus = "calling" | "acknowledged" | "unreached";
+export type CallOutcome = "acknowledged" | "escalated" | "unreached";
+
+export type AlarmCall = {
+  seq: number;
+  person_name: string;
+  role: string;
+  outcome: CallOutcome;
+  reason: string | null;
+  call_result: string | null;
+  duration_secs: number | null;
+  summary: string | null;
+  called_at: string;
+};
+
+export type Alarm = {
+  id: number;
+  name: string;
+  severity: string;
+  summary: string | null;
+  status: AlarmStatus;
+  started_at: string;
+  acknowledged_by: string | null;
+  acknowledged_at: string | null;
+  call_count: number;
+  last_call: AlarmCall | null;
+};
+
+export type AlarmDetail = Alarm & { calls: AlarmCall[] };
+export type AlarmPage = { items: Alarm[]; total: number; counts: Record<AlarmStatus, number> };
+export type AlarmSort = "yeni" | "eski" | "onem";
+export type AlarmFilter = "hepsi" | AlarmStatus;
 
 export class ApiError extends Error {
   constructor(
@@ -165,7 +199,23 @@ export const deleteShift = (token: string, slug: string, id: number) =>
 // --------------------------------------------------------------------------- entegrasyon anahtarları
 
 export const getTokens = (token: string, slug: string) => json<ApiToken[]>(`${t(slug)}/tokens`, { token });
-export const createToken = (token: string, slug: string, name: string) =>
-  json<ApiToken & { token: string }>(`${t(slug)}/tokens`, { method: "POST", token, body: body({ name }) });
+export const createToken = (token: string, slug: string, name: string, canWriteAlarms: boolean) =>
+  json<ApiToken & { token: string }>(`${t(slug)}/tokens`, {
+    method: "POST",
+    token,
+    body: body({ name, can_write_alarms: canWriteAlarms }),
+  });
+export const updateToken = (token: string, slug: string, id: number, canWriteAlarms: boolean) =>
+  json<ApiToken>(`${t(slug)}/tokens/${id}`, { method: "PATCH", token, body: body({ can_write_alarms: canWriteAlarms }) });
+
+// --------------------------------------------------------------------------- alarm geçmişi
+
+export const ALARM_PAGE_SIZE = 25;
+export const getAlarms = (token: string, slug: string, opts: { durum: AlarmFilter; sirala: AlarmSort; offset: number }) =>
+  json<AlarmPage>(
+    `${t(slug)}/alarms${q({ durum: opts.durum, sirala: opts.sirala, offset: String(opts.offset), limit: String(ALARM_PAGE_SIZE) })}`,
+    { token },
+  );
+export const getAlarm = (token: string, slug: string, id: number) => json<AlarmDetail>(`${t(slug)}/alarms/${id}`, { token });
 export const revokeToken = (token: string, slug: string, id: number) =>
   send(`${t(slug)}/tokens/${id}`, { method: "DELETE", token });

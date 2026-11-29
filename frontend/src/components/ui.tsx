@@ -58,6 +58,7 @@ export function TeamTabs({ slug, isAdmin }: { slug: string; isAdmin: boolean }) 
   const base = `/ekipler/${encodeURIComponent(slug)}`;
   const tabs = [
     { href: base, label: "Nöbet" },
+    { href: `${base}/alarmlar`, label: "Alarmlar" },
     { href: `${base}/uyeler`, label: "Üyeler" },
     ...(isAdmin
       ? [

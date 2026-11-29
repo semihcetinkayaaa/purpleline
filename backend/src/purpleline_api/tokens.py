@@ -1,5 +1,7 @@
 """Ekip entegrasyon anahtarlarının yönetimi (web arayüzünden, sadece ekip yöneticileri).
 
+Anahtarlar varsayılan olarak sadece okur; "alarm geçmişi yazabilir" izni ayrıca açılır (n8n için).
+
 Anahtar biçimi: "pl_" + 43 rastgele karakter. Sadece oluşturulduğu anda bir kez gösterilir;
 veritabanında SHA-256 özeti tutulur. İptal edilen anahtar hemen geçersiz olur.
 """
@@ -29,6 +31,11 @@ TokenName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2
 
 class TokenIn(BaseModel):
     name: TokenName  # ör. "n8n alarm akışı", "ElevenLabs agent"
+    can_write_alarms: bool = False  # alarm geçmişine kayıt ekleyebilsin mi (n8n için)
+
+
+class TokenUpdate(BaseModel):
+    can_write_alarms: bool
 
 
 class TokenOut(BaseModel):
@@ -38,6 +45,7 @@ class TokenOut(BaseModel):
     created_at: datetime
     last_used_at: datetime | None
     revoked: bool
+    can_write_alarms: bool
 
 
 class TokenCreated(TokenOut):
@@ -46,7 +54,7 @@ class TokenCreated(TokenOut):
 
 def _out(t: ApiToken) -> TokenOut:
     return TokenOut(id=t.id, name=t.name, prefix=t.prefix, created_at=t.created_at,
-                    last_used_at=t.last_used_at, revoked=t.revoked_at is not None)
+                    last_used_at=t.last_used_at, revoked=t.revoked_at is not None, can_write_alarms=t.can_write_alarms)
 
 
 @router.get("", response_model=list[TokenOut])
@@ -66,12 +74,24 @@ def create_token(slug: str, body: TokenIn, user: CurrentUser, session: SessionDe
         raise HTTPException(400, f"Bir ekipte en fazla {MAX_ACTIVE_TOKENS} aktif anahtar olabilir; kullanılmayanları iptal edin")
     token = "pl_" + secrets.token_urlsafe(32)
     t = ApiToken(team_id=team.id, name=body.name, token_hash=hash_token(token), prefix=token[:7],
-                 created_by_id=user.id)
+                 created_by_id=user.id, can_write_alarms=body.can_write_alarms)
     session.add(t)
     session.commit()
     session.refresh(t)
     log.info("api_token_created", extra={"team_id": team.id, "token_id": t.id, "by": user.id})
     return TokenCreated(**_out(t).model_dump(), token=token)
+
+
+@router.patch("/{token_id}", response_model=TokenOut)
+def update_token(slug: str, token_id: int, body: TokenUpdate, user: CurrentUser, session: SessionDep) -> TokenOut:
+    team, _ = team_access(session, slug, user, TeamRole.ADMIN)
+    t = session.scalar(select(ApiToken).where(ApiToken.id == token_id, ApiToken.team_id == team.id))
+    if t is None or t.revoked_at is not None:
+        raise HTTPException(404, "Anahtar bulunamadı")
+    t.can_write_alarms = body.can_write_alarms
+    session.commit()
+    log.info("api_token_updated", extra={"team_id": team.id, "token_id": t.id, "write": t.can_write_alarms, "by": user.id})
+    return _out(t)
 
 
 @router.delete("/{token_id}", status_code=204)

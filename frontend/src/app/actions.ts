@@ -239,12 +239,23 @@ export async function createTokenAction(slug: string, _prev: FormState, fd: Form
   const name = str(fd, "name");
   if (name.length < 2) return { error: "Anahtara bir ad verin (ör. n8n alarm akışı)." };
   try {
-    const created = await api.createToken(token, slug, name);
+    const created = await api.createToken(token, slug, name, fd.get("can_write_alarms") === "on");
     refresh();
     return { token: created.token, ok: `"${created.name}" anahtarı oluşturuldu.` };
   } catch (e) {
     return { error: message(e, "Anahtar oluşturulamadı.") };
   }
+}
+
+export async function setTokenWriteAction(slug: string, id: number, canWrite: boolean): Promise<FormState> {
+  const token = await requireToken();
+  try {
+    await api.updateToken(token, slug, id, canWrite);
+  } catch (e) {
+    return { error: message(e, "Anahtar izni değiştirilemedi.") };
+  }
+  refresh();
+  return {};
 }
 
 export async function revokeTokenAction(slug: string, id: number): Promise<FormState> {

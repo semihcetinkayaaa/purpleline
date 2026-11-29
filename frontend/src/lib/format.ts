@@ -1,11 +1,43 @@
 // Tarih/saat ve etiket yardımcıları. Tüm saatler EKİBİN saat dilimine göre gösterilir.
 
-import type { Level, Role } from "./api";
+import type { AlarmStatus, CallOutcome, Level, Role } from "./api";
 
 export const BRAND = "Purpleline";
 
 export const ROLE_LABEL: Record<Role, string> = { owner: "Kurucu", admin: "Yönetici", member: "Üye" };
 export const LEVEL_LABEL: Record<Level, string> = { 1: "Birincil", 2: "Yedek" };
+
+export const ALARM_STATUS: Record<AlarmStatus, { label: string; cls: string }> = {
+  calling: { label: "Aranıyor", cls: "bg-warn-soft text-warn" },
+  acknowledged: { label: "Üstlenildi", cls: "bg-secondary-soft text-secondary" },
+  unreached: { label: "Ulaşılamadı", cls: "bg-danger-soft text-danger" },
+};
+
+export const OUTCOME_LABEL: Record<CallOutcome, string> = {
+  acknowledged: "Üstlendi",
+  escalated: "Sıradakine geçildi",
+  unreached: "Ulaşılamadı",
+};
+
+export const CALL_RESULT_LABEL: Record<string, string> = {
+  answered: "açtı",
+  voicemail: "telesekreter",
+  busy: "meşgul",
+  no_answer: "açmadı",
+  failed: "bağlanamadı",
+};
+
+export const SEVERITY: Record<string, { label: string; cls: string }> = {
+  kritik: { label: "Kritik", cls: "bg-danger text-background" },
+  uyari: { label: "Uyarı", cls: "bg-warn-soft text-warn" },
+  bilgi: { label: "Bilgi", cls: "bg-card text-muted" },
+};
+
+export function seconds(s: number | null): string {
+  if (s == null) return "";
+  if (s < 60) return `${s} sn`;
+  return `${Math.floor(s / 60)} dk ${s % 60} sn`;
+}
 
 const fmt = (tz: string, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("tr-TR", { timeZone: tz, ...opts });
 

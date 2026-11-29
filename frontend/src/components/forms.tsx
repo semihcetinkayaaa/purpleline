@@ -308,6 +308,10 @@ export function TokenForm({ slug }: { slug: string }) {
             <input name="name" required minLength={2} maxLength={100} placeholder="n8n alarm akışı" className="input" key={state.token} />
           </Field>
         </div>
+        <label className="flex items-center gap-2 text-sm sm:mb-7">
+          <input type="checkbox" name="can_write_alarms" className="size-4 accent-[var(--brand)]" />
+          Alarm geçmişi yazabilir
+        </label>
         <button className="btn sm:mb-5" disabled={pending}>
           Anahtar oluştur
         </button>
