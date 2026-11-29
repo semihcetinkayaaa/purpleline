@@ -1,0 +1,101 @@
+// Tarih/saat ve etiket yardımcıları. Tüm saatler EKİBİN saat dilimine göre gösterilir.
+
+import type { Level, Role } from "./api";
+
+export const BRAND = "Purpleline";
+
+export const ROLE_LABEL: Record<Role, string> = { owner: "Kurucu", admin: "Yönetici", member: "Üye" };
+export const LEVEL_LABEL: Record<Level, string> = { 1: "Birincil", 2: "Yedek" };
+
+const fmt = (tz: string, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("tr-TR", { timeZone: tz, ...opts });
+
+export const fmtTime = (iso: string, tz: string) => fmt(tz, { hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+
+export const fmtDateTime = (iso: string, tz: string) =>
+  fmt(tz, { day: "numeric", month: "short", weekday: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+
+export const fmtDay = (d: Date, tz: string) => fmt(tz, { weekday: "long", day: "numeric", month: "long" }).format(d);
+
+export const fmtDate = (iso: string, tz: string) => fmt(tz, { day: "numeric", month: "long", year: "numeric" }).format(new Date(iso));
+
+/** 'Europe/Istanbul' saatinde bir anın bileşenleri. */
+function parts(ts: number, tz: string) {
+  const p = Object.fromEntries(
+    fmt(tz, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
+      .formatToParts(new Date(ts))
+      .filter((x) => x.type !== "literal")
+      .map((x) => [x.type, Number(x.value)]),
+  );
+  return p as { year: number; month: number; day: number; hour: number; minute: number; second: number };
+}
+
+/** Saat dilimindeki yerel tarih/saati gerçek bir ana (UTC) çevirir. */
+export function zonedToDate(y: number, m: number, d: number, h: number, min: number, tz: string): Date {
+  const guess = Date.UTC(y, m - 1, d, h, min);
+  const offset = (ts: number) => {
+    const p = parts(ts, tz);
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - ts;
+  };
+  let ts = guess - offset(guess);
+  ts = guess - offset(ts); // yaz saati geçişleri için ikinci düzeltme
+  return new Date(ts);
+}
+
+/** Bir anın ekip saatindeki tarihi: 'YYYY-MM-DD'. */
+export function localDateKey(d: Date, tz: string): string {
+  const p = parts(d.getTime(), tz);
+  return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
+}
+
+/** <input type="datetime-local"> için: 'YYYY-MM-DDTHH:mm' (ekip saatinde). */
+export function toLocalInput(iso: string | Date, tz: string): string {
+  const p = parts(new Date(iso).getTime(), tz);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
+}
+
+/** 'YYYY-MM-DD' -> [yıl, ay, gün]; geçersizse null. */
+export function parseDateKey(s: string | undefined | null): [number, number, number] | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s ?? "");
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const check = new Date(Date.UTC(y, mo - 1, d));
+  return check.getUTCMonth() === mo - 1 && check.getUTCDate() === d ? [y, mo, d] : null;
+}
+
+/** Bir tarihe gün ekler (takvim günü olarak, saat diliminden bağımsız). */
+export function addDays([y, m, d]: [number, number, number], n: number): [number, number, number] {
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return [t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()];
+}
+
+export const keyOf = ([y, m, d]: [number, number, number]) =>
+  `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+
+/** Verilen günün haftasının pazartesisi. */
+export function mondayOf(day: [number, number, number]): [number, number, number] {
+  const dow = new Date(Date.UTC(day[0], day[1] - 1, day[2])).getUTCDay(); // 0 = pazar
+  return addDays(day, dow === 0 ? -6 : 1 - dow);
+}
+
+export function duration(startIso: string, endIso: string): string {
+  const mins = Math.round((new Date(endIso).getTime() - new Date(startIso).getTime()) / 60000);
+  const d = Math.floor(mins / 1440);
+  const h = Math.floor((mins % 1440) / 60);
+  const m = mins % 60;
+  return [d && `${d} gün`, h && `${h} saat`, m && `${m} dk`].filter(Boolean).join(" ") || "0 dk";
+}
+
+export function formatPhone(phone: string | null): string {
+  if (!phone) return "Telefon yok";
+  const m = /^\+90(\d{3})(\d{3})(\d{2})(\d{2})$/.exec(phone);
+  return m ? `+90 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : phone;
+}
+
+export const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p.charAt(0).toLocaleUpperCase("tr"))
+    .join("");

@@ -163,6 +163,8 @@ def test_shift_rules(client, make_user):
     assert client.patch(f"/teams/ekip/shifts/{shift_id}", headers=owner, json={"ends_at": iso(hour(10))}).status_code == 409
     r = client.patch(f"/teams/ekip/shifts/{shift_id}", headers=owner, json={"starts_at": iso(hour(-2)), "note": "devir"})
     assert r.status_code == 200 and r.json()["note"] == "devir"
+    assert client.get(f"/teams/ekip/shifts/{shift_id}", headers=bh).json()["person"]["name"] == "Ayşe"
+    assert client.get("/teams/ekip/shifts/99999", headers=bh).status_code == 404
     # gelecek vardiyası olan üye ekipten çıkarılamaz
     assert client.delete(f"/teams/ekip/members/{a['id']}", headers=owner).status_code == 409
     assert client.delete(f"/teams/ekip/shifts/{shift_id}", headers=owner).status_code == 204

@@ -173,6 +173,12 @@ def _get_shift(session: Session, team: Team, shift_id: int) -> Shift:
     return shift
 
 
+@router.get("/shifts/{shift_id}", response_model=ShiftOut)
+def get_shift(slug: str, shift_id: int, user: CurrentUser, session: SessionDep) -> ShiftOut:
+    team, _ = team_access(session, slug, user)
+    return shift_out(_get_shift(session, team, shift_id))
+
+
 @router.patch("/shifts/{shift_id}", response_model=ShiftOut)
 def update_shift(slug: str, shift_id: int, body: ShiftUpdate, user: CurrentUser, session: SessionDep) -> ShiftOut:
     team, _ = team_access(session, slug, user, TeamRole.ADMIN)

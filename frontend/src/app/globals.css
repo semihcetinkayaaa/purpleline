@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #1a1523;
+  --muted: #6b6478;
+  --card: #f7f5fb;
+  --line: #e7e2f0;
+  --brand: #6d28d9;
+  --brand-soft: #ede7fb;
+  --brand-foreground: #ffffff;
+  --secondary: #0f766e;
+  --secondary-soft: #dff5f1;
+  --danger: #b91c1c;
+  --danger-soft: #fdecec;
+  --warn: #92400e;
+  --warn-soft: #fdf3e1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0e0b14;
+    --foreground: #ece8f4;
+    --muted: #a39cb3;
+    --card: #17131f;
+    --line: #2a2436;
+    --brand: #a78bfa;
+    --brand-soft: #2a1f45;
+    --brand-foreground: #0e0b14;
+    --secondary: #5eead4;
+    --secondary-soft: #123532;
+    --danger: #fca5a5;
+    --danger-soft: #3a1618;
+    --warn: #fcd34d;
+    --warn-soft: #3a2a10;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-soft: var(--secondary-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+.input {
+  @apply w-full rounded-lg border border-line bg-background px-3 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/30;
+}
+
+.btn {
+  @apply inline-flex items-center justify-center rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-brand-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+.btn-ghost {
+  @apply inline-flex items-center justify-center rounded-lg border border-line px-4 py-2 text-sm transition hover:border-brand disabled:opacity-50;
+}
+
+.btn-danger {
+  @apply inline-flex items-center justify-center rounded-lg border border-line px-3 py-1.5 text-sm text-danger transition hover:border-danger disabled:opacity-50;
+}
+
+.card {
+  @apply rounded-2xl border border-line bg-card p-5;
+}
+
+.alert-error {
+  @apply rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger;
+}
+
+.alert-ok {
+  @apply rounded-lg bg-secondary-soft px-4 py-3 text-sm text-secondary;
+}
