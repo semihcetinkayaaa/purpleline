@@ -20,6 +20,15 @@ export const OUTCOME_LABEL: Record<CallOutcome, string> = {
 };
 
 export const CALL_RESULT_LABEL: Record<string, string> = {
+  // SERA (arama_sonucu)
+  cevaplandi: "açtı",
+  cevapsiz: "açmadı",
+  mesgul: "meşgul",
+  telesekreter: "telesekreter",
+  basarisiz: "bağlanamadı",
+  iptal: "iptal edildi",
+  kesildi: "yarım kaldı",
+  // ElevenLabs (eski kayıtlar)
   answered: "açtı",
   voicemail: "telesekreter",
   busy: "meşgul",
