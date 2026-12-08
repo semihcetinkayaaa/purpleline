@@ -29,6 +29,21 @@ GET /api/v1/gaps                nöbetçisi olmayan aralıklar
 
 Başlık: `Authorization: Bearer pl_...` ya da `X-Api-Key: pl_...`
 
+## Arıza süreçleri ve kriz hattı
+
+Ekip üyeleri arıza açar (elle ya da bir alarmdan), katılımcı ekler ve onları **SERA ile kriz hattına** çağırır:
+SERA her kişiyi telefonla arar, arızayı anlatır, kabul edeni ortak telefon konferansına bağlar ve sonucu
+(katıldı, ayrıldı, katılamıyor, ulaşılamadı) `POST /api/v1/incident-callbacks/{anahtar}` adresine bildirir.
+Anahtar her arama için ayrı üretilir; veritabanında yalnızca özeti durur.
+
+Kriz hattı için üç ortam değişkeni gerekir (biri boşsa arıza kaydı yine çalışır, çağırma düğmeleri kapanır):
+
+| Değişken | Değer |
+|---|---|
+| `SERA_URL` | `https://sera.semihcetinkaya.tech` |
+| `SERA_API_TOKEN` | SERA'nın `SERA_API_TOKEN` değeri |
+| `PUBLIC_API_URL` | Bu API'nin dış adresi, ör. `https://purpleline-api.semihcetinkaya.tech` (SERA bildirimleri buraya gönderir) |
+
 ## Testler
 
 Testler gerçek bir PostgreSQL veritabanı ister (`TEST_DATABASE_URL`, adı `_test` ile bitmeli;

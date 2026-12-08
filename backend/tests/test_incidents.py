@@ -57,7 +57,7 @@ def test_open_from_alarm_and_manual(client, make_user):
     assert m["commander"]["id"] == uye["id"] and m["alarms"] == []
     # görünürlük: ekip dışı 404
     assert client.get(f"/teams/ekip/incidents/{d['id']}", headers=yabanci).status_code == 404
-    assert client.post("/teams/ekip/incidents", headers=yabanci, json={"title": "x"}).status_code == 404
+    assert client.post("/teams/ekip/incidents", headers=yabanci, json={"title": "Dış deneme"}).status_code == 404
     # liste: varsayılan aktif olanlar, sayılar
     page = client.get("/teams/ekip/incidents", headers=member).json()
     assert page["total"] == 2 and page["counts"]["open"] == 2
