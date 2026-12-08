@@ -145,6 +145,9 @@ class ApiToken(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Varsayılan: sadece okur. Açıksa alarm geçmişine kayıt ekleyebilir (n8n alarm akışı için).
     can_write_alarms: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # MCP (sesli asistan / yapay zekâ istemcileri) yazma izinleri; varsayılan kapalı
+    can_manage_shifts: Mapped[bool] = mapped_column(default=False, server_default="false")  # nöbet değiştir/ekle
+    can_manage_incidents: Mapped[bool] = mapped_column(default=False, server_default="false")  # arıza, kriz hattı
 
     team: Mapped[Team] = relationship()
 

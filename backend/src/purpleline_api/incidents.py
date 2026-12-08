@@ -327,33 +327,42 @@ def list_incidents(
                         counts={s.value: int(counts.get(s, 0)) for s in IncidentStatus})
 
 
-@web.post("", response_model=IncidentDetail, status_code=201)
-def create_incident(slug: str, body: IncidentIn, user: CurrentUser, session: SessionDep) -> IncidentDetail:
-    team, _ = team_access(session, slug, user)
+def open_incident(session: Session, team: Team, *, title: str | None, severity: IncidentSeverity,
+                  summary: str | None, alarm_id: int | None, commander: User | None,
+                  created_by: User | None, actor: str) -> Incident:
+    """Arıza açar (web ve MCP ortak). Yönetici varsa katılımcı listesine "Arıza yöneticisi" olarak eklenir."""
     alarm = None
-    if body.alarm_id is not None:
-        alarm = session.scalar(select(Alarm).where(Alarm.id == body.alarm_id, Alarm.team_id == team.id))
+    if alarm_id is not None:
+        alarm = session.scalar(select(Alarm).where(Alarm.id == alarm_id, Alarm.team_id == team.id))
         if alarm is None:
             raise HTTPException(404, "Alarm bulunamadı")
-    title = body.title or (alarm.name if alarm else None)
+    title = title or (alarm.name if alarm else None)
     if not title:
         raise HTTPException(422, "Başlık gerekli")
-    commander = _member(session, team, body.commander_id) if body.commander_id else user
     i = Incident(
-        team_id=team.id, title=title, severity=body.severity,
-        summary=_clip(body.summary, 10000) or (alarm.summary if alarm else None),
-        commander_id=commander.id, created_by_id=user.id,
+        team_id=team.id, title=title[:200], severity=severity,
+        summary=_clip(summary, 10000) or (alarm.summary if alarm else None),
+        commander_id=commander.id if commander else None, created_by_id=created_by.id if created_by else None,
         started_at=alarm.started_at if alarm else datetime.now(UTC),
     )
     session.add(i)
     _event(i, "created", f"Arıza açıldı ({SEVERITY_LABEL[i.severity]})" + (f": {alarm.name} alarmından" if alarm else ""),
-           user.name)
+           actor)
     if alarm:
         alarm.incident = i
-    # Arıza yöneticisi listede hazır gelsin
-    i.participants.append(IncidentParticipant(user_id=commander.id, role="Arıza yöneticisi"))
+    if commander:
+        i.participants.append(IncidentParticipant(user_id=commander.id, role="Arıza yöneticisi"))
     session.commit()
-    log.info("incident_created", extra={"team_id": team.id, "incident_id": i.id})
+    log.info("incident_created", extra={"team_id": team.id, "incident_id": i.id, "actor": actor})
+    return i
+
+
+@web.post("", response_model=IncidentDetail, status_code=201)
+def create_incident(slug: str, body: IncidentIn, user: CurrentUser, session: SessionDep) -> IncidentDetail:
+    team, _ = team_access(session, slug, user)
+    commander = _member(session, team, body.commander_id) if body.commander_id else user
+    i = open_incident(session, team, title=body.title, severity=body.severity, summary=body.summary,
+                      alarm_id=body.alarm_id, commander=commander, created_by=user, actor=user.name)
     return _reload(session, team, i.id)
 
 
@@ -489,11 +498,17 @@ def call_participants(slug: str, incident_id: int, body: CallIn, user: CurrentUs
             raise HTTPException(404, "Katılımcı bulunamadı")
     if body.direct and any(p.user_id != user.id for p in hedef):
         raise HTTPException(403, "Doğrudan bağlama yalnızca kendiniz için kullanılabilir")
+    call_to_bridge(session, i, hedef, direct=body.direct, actor=user.name)
+    return _reload(session, team, i.id)
+
+
+def call_to_bridge(session: Session, i: Incident, hedef: list[IncidentParticipant], *, direct: bool, actor: str) -> None:
+    """Katılımcıları SERA ile kriz hattına çağırır (web ve MCP ortak). Sonuçları katılımcılara ve zaman
+    çizelgesine yazar; telefonu olmayan ya da SERA'nın reddettiği kişi "ulaşılamadı" olur."""
     hedef = [p for p in hedef if p.status not in (ParticipantStatus.JOINED, ParticipantStatus.CALLING)]
     if not hedef:
         raise HTTPException(409, "Çağrılacak kimse yok (herkes zaten hatta ya da aranıyor)")
-
-    commander = i.commander.name if i.commander else user.name
+    commander = i.commander.name if i.commander else actor
     for p in hedef:
         if not p.user.phone:
             p.status, p.note = ParticipantStatus.UNREACHED, "Telefon numarası yok (Profil)"
@@ -504,7 +519,7 @@ def call_participants(slug: str, incident_id: int, body: CallIn, user: CurrentUs
             "telefon": p.user.phone,
             "kisi_adi": p.user.name.split(" ")[0],
             "oda": _bridge_room(i),
-            "dogrudan": body.direct,
+            "dogrudan": direct,
             "kriz": {
                 "baslik": i.title,
                 "onem": SEVERITY_SPOKEN[i.severity],
@@ -525,11 +540,10 @@ def call_participants(slug: str, incident_id: int, body: CallIn, user: CurrentUs
         p.status, p.note, p.muted = ParticipantStatus.CALLING, None, False
         p.called_at = datetime.now(UTC)
         _event(i, "call", f"SERA {p.user.name} kişisini kriz hattına çağırıyor"
-               + (" (doğrudan bağlantı)" if body.direct else ""), user.name)
+               + (" (doğrudan bağlantı)" if direct else ""), actor)
     if i.status == IncidentStatus.OPEN:
-        _set_status(i, IncidentStatus.INVESTIGATING, user.name)
+        _set_status(i, IncidentStatus.INVESTIGATING, actor)
     session.commit()
-    return _reload(session, team, i.id)
 
 
 @web.post("/{incident_id}/participants/{pid}/bridge", response_model=IncidentDetail)

@@ -1,6 +1,8 @@
 """Ekip entegrasyon anahtarlarının yönetimi (web arayüzünden, sadece ekip yöneticileri).
 
-Anahtarlar varsayılan olarak sadece okur; "alarm geçmişi yazabilir" izni ayrıca açılır (n8n için).
+Anahtarlar varsayılan olarak sadece okur. Yazma izinleri ayrı ayrı açılır:
+- "alarm geçmişi yazabilir" (n8n alarm akışı)
+- "nöbet yönetebilir" ve "arıza yönetebilir" (Purpleline MCP: sesli asistan / yapay zekâ istemcileri)
 
 Anahtar biçimi: "pl_" + 43 rastgele karakter. Sadece oluşturulduğu anda bir kez gösterilir;
 veritabanında SHA-256 özeti tutulur. İptal edilen anahtar hemen geçersiz olur.
@@ -32,10 +34,14 @@ TokenName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2
 class TokenIn(BaseModel):
     name: TokenName  # ör. "n8n alarm akışı", "ElevenLabs agent"
     can_write_alarms: bool = False  # alarm geçmişine kayıt ekleyebilsin mi (n8n için)
+    can_manage_shifts: bool = False  # MCP: nöbet değiştirebilir / ekleyebilir
+    can_manage_incidents: bool = False  # MCP: arıza açar, günceller, kriz hattına çağırır
 
 
 class TokenUpdate(BaseModel):
-    can_write_alarms: bool
+    can_write_alarms: bool | None = None
+    can_manage_shifts: bool | None = None
+    can_manage_incidents: bool | None = None
 
 
 class TokenOut(BaseModel):
@@ -46,6 +52,8 @@ class TokenOut(BaseModel):
     last_used_at: datetime | None
     revoked: bool
     can_write_alarms: bool
+    can_manage_shifts: bool
+    can_manage_incidents: bool
 
 
 class TokenCreated(TokenOut):
@@ -54,7 +62,8 @@ class TokenCreated(TokenOut):
 
 def _out(t: ApiToken) -> TokenOut:
     return TokenOut(id=t.id, name=t.name, prefix=t.prefix, created_at=t.created_at,
-                    last_used_at=t.last_used_at, revoked=t.revoked_at is not None, can_write_alarms=t.can_write_alarms)
+                    last_used_at=t.last_used_at, revoked=t.revoked_at is not None, can_write_alarms=t.can_write_alarms,
+                    can_manage_shifts=t.can_manage_shifts, can_manage_incidents=t.can_manage_incidents)
 
 
 @router.get("", response_model=list[TokenOut])
@@ -74,7 +83,8 @@ def create_token(slug: str, body: TokenIn, user: CurrentUser, session: SessionDe
         raise HTTPException(400, f"Bir ekipte en fazla {MAX_ACTIVE_TOKENS} aktif anahtar olabilir; kullanılmayanları iptal edin")
     token = "pl_" + secrets.token_urlsafe(32)
     t = ApiToken(team_id=team.id, name=body.name, token_hash=hash_token(token), prefix=token[:7],
-                 created_by_id=user.id, can_write_alarms=body.can_write_alarms)
+                 created_by_id=user.id, can_write_alarms=body.can_write_alarms,
+                 can_manage_shifts=body.can_manage_shifts, can_manage_incidents=body.can_manage_incidents)
     session.add(t)
     session.commit()
     session.refresh(t)
@@ -88,9 +98,13 @@ def update_token(slug: str, token_id: int, body: TokenUpdate, user: CurrentUser,
     t = session.scalar(select(ApiToken).where(ApiToken.id == token_id, ApiToken.team_id == team.id))
     if t is None or t.revoked_at is not None:
         raise HTTPException(404, "Anahtar bulunamadı")
-    t.can_write_alarms = body.can_write_alarms
+    for alan in ("can_write_alarms", "can_manage_shifts", "can_manage_incidents"):
+        if (deger := getattr(body, alan)) is not None:
+            setattr(t, alan, deger)
     session.commit()
-    log.info("api_token_updated", extra={"team_id": team.id, "token_id": t.id, "write": t.can_write_alarms, "by": user.id})
+    log.info("api_token_updated", extra={"team_id": team.id, "token_id": t.id, "write": t.can_write_alarms,
+                                         "shifts": t.can_manage_shifts, "incidents": t.can_manage_incidents,
+                                         "by": user.id})
     return _out(t)
 
 

@@ -1,16 +1,39 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { revokeTokenAction, setTokenWriteAction } from "@/app/actions";
+import { revokeTokenAction, setTokenPermissionAction } from "@/app/actions";
 import { TokenForm } from "@/components/forms";
 import { ConfirmButton } from "@/components/ui";
-import { getTokens } from "@/lib/api";
+import { getTokens, type ApiToken, type TokenPermission } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { loadTeam } from "@/lib/team";
 
 export const metadata: Metadata = { title: "Entegrasyon" };
 
 const PUBLIC_API = (process.env.PUBLIC_API_URL ?? "https://purpleline-api.semihcetinkaya.tech").replace(/\/$/, "");
+
+const PERMS: { key: TokenPermission; label: string; on: string; off: string }[] = [
+  {
+    key: "can_write_alarms",
+    label: "alarm geçmişi yazar",
+    on: "alarm geçmişine kayıt ekleyebilecek (n8n alarm akışı)",
+    off: "artık alarm geçmişine yazamayacak",
+  },
+  {
+    key: "can_manage_shifts",
+    label: "nöbet yönetir",
+    on: "MCP üzerinden nöbet devredebilecek ve yeni vardiya ekleyebilecek",
+    off: "artık nöbetleri değiştiremeyecek",
+  },
+  {
+    key: "can_manage_incidents",
+    label: "arıza yönetir",
+    on: "MCP üzerinden arıza açabilecek, kişileri kriz hattına çağırabilecek ve SERA ile arayabilecek",
+    off: "artık arıza yönetemeyecek ve kimseyi aratamayacak",
+  },
+];
+
+const permsOf = (t: ApiToken) => PERMS.filter((p) => t[p.key]);
 
 export default function IntegrationPage({ params }: PageProps<"/ekipler/[slug]/entegrasyon">) {
   return (
@@ -53,9 +76,9 @@ async function Integration({ params }: { params: Promise<{ slug: string }> }) {
                     {t.revoked && <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs text-danger">iptal edildi</span>}
                     {!t.revoked && (
                       <span
-                        className={`rounded-full px-2 py-0.5 text-xs ${t.can_write_alarms ? "bg-brand-soft text-brand" : "bg-card text-muted"}`}
+                        className={`rounded-full px-2 py-0.5 text-xs ${permsOf(t).length ? "bg-brand-soft text-brand" : "bg-card text-muted"}`}
                       >
-                        {t.can_write_alarms ? "okur + alarm geçmişi yazar" : "sadece okur"}
+                        {permsOf(t).length ? `okur + ${permsOf(t).map((p) => p.label).join(" + ")}` : "sadece okur"}
                       </span>
                     )}
                   </p>
@@ -64,18 +87,16 @@ async function Integration({ params }: { params: Promise<{ slug: string }> }) {
                     {t.last_used_at ? `son kullanım ${fmtDateTime(t.last_used_at, tz)}` : "hiç kullanılmadı"}
                   </p>
                 </div>
-                {!t.revoked && (
-                  <ConfirmButton
-                    action={setTokenWriteAction.bind(null, slug, t.id, !t.can_write_alarms)}
-                    label={t.can_write_alarms ? "Yazma iznini kaldır" : "Alarm yazma izni ver"}
-                    confirm={
-                      t.can_write_alarms
-                        ? `"${t.name}" anahtarı artık alarm geçmişine yazamayacak. Devam edilsin mi?`
-                        : `"${t.name}" anahtarı alarm geçmişine kayıt ekleyebilecek (n8n alarm akışı için). Devam edilsin mi?`
-                    }
-                    className="btn-ghost"
-                  />
-                )}
+                {!t.revoked &&
+                  PERMS.map((p) => (
+                    <ConfirmButton
+                      key={p.key}
+                      action={setTokenPermissionAction.bind(null, slug, t.id, p.key, !t[p.key])}
+                      label={t[p.key] ? `− ${p.label}` : `+ ${p.label}`}
+                      confirm={`"${t.name}" anahtarı ${t[p.key] ? p.off : p.on}. Devam edilsin mi?`}
+                      className="btn-ghost"
+                    />
+                  ))}
                 {!t.revoked && (
                   <ConfirmButton
                     action={revokeTokenAction.bind(null, slug, t.id)}
@@ -112,6 +133,18 @@ X-Api-Key: pl_...`}</pre>
             <code className="font-mono text-foreground">/api/v1/gaps</code> (boş saatler)
           </li>
         </ul>
+      </section>
+
+      <section className="card">
+        <h2 className="text-lg font-semibold">Purpleline MCP (yapay zekâ / sesli asistan)</h2>
+        <p className="mt-1 text-sm text-muted">
+          SERA ya da başka bir MCP istemcisi bu adrese aynı anahtarla bağlanır; nöbet, alarm ve arıza sorularını cevaplar.
+          Anahtarın izinleri varsa nöbet devredebilir, arıza açabilir ve kişileri SERA ile arayabilir. Değişiklik yapan
+          araçlar önce ne yapılacağını söyler, kullanıcı onaylarsa uygular; her değişiklik &quot;MCP · anahtar adı&quot;
+          olarak kayda geçer.
+        </p>
+        <pre className="mt-3 overflow-x-auto rounded-lg bg-background p-3 font-mono text-xs">{`${PUBLIC_API}/mcp
+Authorization: Bearer pl_...`}</pre>
       </section>
     </div>
   );

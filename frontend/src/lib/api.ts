@@ -55,7 +55,11 @@ export type ApiToken = {
   last_used_at: string | null;
   revoked: boolean;
   can_write_alarms: boolean;
+  can_manage_shifts: boolean;
+  can_manage_incidents: boolean;
 };
+
+export type TokenPermission = "can_write_alarms" | "can_manage_shifts" | "can_manage_incidents";
 
 export type AlarmStatus = "calling" | "acknowledged" | "unreached";
 export type CallOutcome = "acknowledged" | "escalated" | "unreached";
@@ -259,14 +263,14 @@ export const deleteShift = (token: string, slug: string, id: number) =>
 // --------------------------------------------------------------------------- entegrasyon anahtarları
 
 export const getTokens = (token: string, slug: string) => json<ApiToken[]>(`${t(slug)}/tokens`, { token });
-export const createToken = (token: string, slug: string, name: string, canWriteAlarms: boolean) =>
+export const createToken = (token: string, slug: string, name: string, perms: Partial<Record<TokenPermission, boolean>>) =>
   json<ApiToken & { token: string }>(`${t(slug)}/tokens`, {
     method: "POST",
     token,
-    body: body({ name, can_write_alarms: canWriteAlarms }),
+    body: body({ name, ...perms }),
   });
-export const updateToken = (token: string, slug: string, id: number, canWriteAlarms: boolean) =>
-  json<ApiToken>(`${t(slug)}/tokens/${id}`, { method: "PATCH", token, body: body({ can_write_alarms: canWriteAlarms }) });
+export const updateToken = (token: string, slug: string, id: number, perm: TokenPermission, value: boolean) =>
+  json<ApiToken>(`${t(slug)}/tokens/${id}`, { method: "PATCH", token, body: body({ [perm]: value }) });
 
 // --------------------------------------------------------------------------- alarm geçmişi
 

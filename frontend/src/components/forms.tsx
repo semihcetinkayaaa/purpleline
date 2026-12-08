@@ -308,13 +308,24 @@ export function TokenForm({ slug }: { slug: string }) {
             <input name="name" required minLength={2} maxLength={100} placeholder="n8n alarm akışı" className="input" key={state.token} />
           </Field>
         </div>
-        <label className="flex items-center gap-2 text-sm sm:mb-7">
-          <input type="checkbox" name="can_write_alarms" className="size-4 accent-[var(--brand)]" />
-          Alarm geçmişi yazabilir
-        </label>
         <button className="btn sm:mb-5" disabled={pending}>
           Anahtar oluştur
         </button>
+        <fieldset className="flex flex-col gap-1.5 text-sm sm:basis-full">
+          <legend className="mb-1 font-medium">İzinler (okuma her zaman açık)</legend>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="can_write_alarms" className="size-4 accent-[var(--brand)]" />
+            Alarm geçmişi yazabilir <span className="text-xs text-muted">(n8n alarm akışı)</span>
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="can_manage_shifts" className="size-4 accent-[var(--brand)]" />
+            Nöbet yönetebilir <span className="text-xs text-muted">(MCP: nöbet devretme ve ekleme)</span>
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="can_manage_incidents" className="size-4 accent-[var(--brand)]" />
+            Arıza yönetebilir <span className="text-xs text-muted">(MCP: arıza açma, kriz hattına çağırma, kişi arama)</span>
+          </label>
+        </fieldset>
       </form>
       {state.error && <FormMessage state={state} />}
       {state.token && (

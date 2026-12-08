@@ -44,6 +44,23 @@ Kriz hattı için üç ortam değişkeni gerekir (biri boşsa arıza kaydı yine
 | `SERA_API_TOKEN` | SERA'nın `SERA_API_TOKEN` değeri |
 | `PUBLIC_API_URL` | Bu API'nin dış adresi, ör. `https://purpleline-api.semihcetinkaya.tech` (SERA bildirimleri buraya gönderir) |
 
+## Purpleline MCP (yapay zekâ / sesli asistan)
+
+API ile aynı sunucuda `/mcp` adresinde (Streamable HTTP). Kimlik: ekibin entegrasyon anahtarı
+(`Authorization: Bearer pl_...`); araçlar yalnızca o ekibin verisini görür, telefon numaralarını asla söylemez.
+
+| Araç | İzin | Ne yapar |
+|---|---|---|
+| `nobetci_kim`, `nobet_takvimi`, `nobet_bosluklari`, `ekip_uyeleri` | okuma | Nöbet bilgisi |
+| `son_alarmlar`, `arizalar`, `ariza_detayi` | okuma | Alarm geçmişi ve arızalar |
+| `nobet_devret`, `nobet_ekle` | nöbet yönetebilir | Nöbeti başkasına devret (süren vardiya bölünür), yeni vardiya |
+| `ariza_ac`, `ariza_durumu_degistir`, `arizaya_kisi_ekle`, `arizaya_not_ekle` | arıza yönetebilir | Arıza süreçleri |
+| `kriz_hattina_cagir`, `kisiyi_ara` | arıza yönetebilir | SERA ile kriz hattına çağırma / mesaj iletme araması |
+
+Değişiklik yapan araçlar önce `onaylandi=false` ile ne yapılacağını söyler; istemci kullanıcıdan onay alınca
+`onaylandi=true` ile tekrar çağırır. Her değişiklik "MCP · <anahtar adı>" olarak kayda geçer. İzinler
+Purpleline > Entegrasyon'da anahtar başına açılır (varsayılan: sadece okuma).
+
 ## Testler
 
 Testler gerçek bir PostgreSQL veritabanı ister (`TEST_DATABASE_URL`, adı `_test` ile bitmeli;
