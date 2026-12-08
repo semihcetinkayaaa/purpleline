@@ -3,6 +3,7 @@
 Kullanıcı (User) → ekip üyeliği (Membership, rolüyle) → ekip (Team)
 Ekip → vardiyalar (Shift: kim, ne zaman, birincil mi yedek mi)
 Ekip → entegrasyon anahtarları (ApiToken: n8n ve sesli agent için, sadece okuma)
+Ekip → alarmlar (Alarm, AlarmCall) ve arızalar (Incident: katılımcılar, zaman çizelgesi, bağlı alarmlar)
 """
 
 import enum
@@ -181,7 +182,10 @@ class Alarm(Base):
     acknowledged_by: Mapped[str | None] = mapped_column(String(200))
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Bu alarm bir arızanın parçasıysa (arıza süreçleri)
+    incident_id: Mapped[int | None] = mapped_column(ForeignKey("incidents.id", ondelete="SET NULL"), index=True)
 
+    incident: Mapped["Incident | None"] = relationship(back_populates="alarms")
     calls: Mapped[list["AlarmCall"]] = relationship(
         back_populates="alarm", cascade="all, delete-orphan", order_by="AlarmCall.seq"
     )
@@ -206,3 +210,105 @@ class AlarmCall(Base):
     called_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     alarm: Mapped[Alarm] = relationship(back_populates="calls")
+
+
+# --------------------------------------------------------------------------- arıza süreçleri
+
+
+class IncidentSeverity(enum.StrEnum):
+    SEV1 = "sev1"  # kritik: hizmet durdu / çok sayıda kullanıcı etkileniyor
+    SEV2 = "sev2"  # yüksek: önemli bir özellik bozuk ya da ciddi yavaşlık
+    SEV3 = "sev3"  # düşük: sınırlı etki
+
+
+class IncidentStatus(enum.StrEnum):
+    OPEN = "open"  # açık: arıza bildirildi
+    INVESTIGATING = "investigating"  # inceleniyor: ekip üzerinde çalışıyor
+    RESOLVED = "resolved"  # çözüldü: hizmet normale döndü, kapanış raporu bekliyor
+    CLOSED = "closed"  # kapandı: rapor tamam
+
+
+class ParticipantStatus(enum.StrEnum):
+    ADDED = "added"  # listeye eklendi, henüz çağrılmadı
+    CALLING = "calling"  # SERA arıyor
+    JOINED = "joined"  # kriz hattına bağlandı
+    LEFT = "left"  # kriz hattından ayrıldı
+    DECLINED = "declined"  # aradı, katılamayacağını söyledi
+    UNREACHED = "unreached"  # telefonu açmadı / telesekreter / bağlanamadı
+
+
+class Incident(Base):
+    """Bir arıza ve yönetimi: önem, durum, arıza yöneticisi, katılımcılar, zaman çizelgesi, kapanış raporu."""
+
+    __tablename__ = "incidents"
+    __table_args__ = (Index("ix_incidents_team_started", "team_id", "started_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(200))
+    severity: Mapped[IncidentSeverity] = mapped_column(_str_enum(IncidentSeverity, "incident_severity"))
+    status: Mapped[IncidentStatus] = mapped_column(
+        _str_enum(IncidentStatus, "incident_status"), default=IncidentStatus.OPEN
+    )
+    summary: Mapped[str | None] = mapped_column(Text)  # ne oluyor, etkisi ne
+    commander_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))  # arıza yöneticisi
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Kapanış raporu (olay sonrası)
+    root_cause: Mapped[str | None] = mapped_column(Text)
+    resolution: Mapped[str | None] = mapped_column(Text)
+    follow_ups: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    commander: Mapped["User | None"] = relationship(foreign_keys=[commander_id])
+    participants: Mapped[list["IncidentParticipant"]] = relationship(
+        back_populates="incident", cascade="all, delete-orphan", order_by="IncidentParticipant.id"
+    )
+    events: Mapped[list["IncidentEvent"]] = relationship(
+        back_populates="incident", cascade="all, delete-orphan", order_by="IncidentEvent.id"
+    )
+    alarms: Mapped[list["Alarm"]] = relationship(back_populates="incident", order_by="Alarm.started_at")
+
+
+class IncidentParticipant(Base):
+    """Arızaya çağrılan ekip üyesi ve kriz hattı durumu."""
+
+    __tablename__ = "incident_participants"
+    __table_args__ = (UniqueConstraint("incident_id", "user_id", name="incident_user"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    role: Mapped[str | None] = mapped_column(String(60))  # ör. "Veritabanı uzmanı"
+    status: Mapped[ParticipantStatus] = mapped_column(
+        _str_enum(ParticipantStatus, "participant_status"), default=ParticipantStatus.ADDED
+    )
+    note: Mapped[str | None] = mapped_column(String(300))  # ör. katılamama gerekçesi
+    muted: Mapped[bool] = mapped_column(default=False, server_default="false")
+    call_id: Mapped[str | None] = mapped_column(String(64))  # SERA görüşme kimliği
+    # SERA'nın durum bildirdiği gizli adresin özeti (adres yalnızca SERA'ya bir kez verilir)
+    callback_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    called_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    joined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    incident: Mapped[Incident] = relationship(back_populates="participants")
+    user: Mapped[User] = relationship()
+
+
+class IncidentEvent(Base):
+    """Zaman çizelgesi: durum değişiklikleri, katılımlar, notlar."""
+
+    __tablename__ = "incident_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(30))  # created, status, note, participant, call, joined, left...
+    text: Mapped[str] = mapped_column(Text)
+    actor: Mapped[str | None] = mapped_column(String(200))  # kişi adı ya da "SERA"
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    incident: Mapped[Incident] = relationship(back_populates="events")

@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from purpleline_api import alarms, auth, integration, shifts, teams, tokens
+from purpleline_api import alarms, auth, incidents, integration, shifts, teams, tokens
 from purpleline_api.config import settings
 from purpleline_api.db import get_session
 from purpleline_api.logging_setup import RequestLogMiddleware, setup_logging
@@ -41,6 +41,8 @@ app.include_router(tokens.router)
 app.include_router(integration.router)
 app.include_router(alarms.api)
 app.include_router(alarms.web)
+app.include_router(incidents.web)
+app.include_router(incidents.callbacks)
 
 SessionDep = Annotated[Session, Depends(get_session)]
 

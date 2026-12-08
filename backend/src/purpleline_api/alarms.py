@@ -90,6 +90,7 @@ class AlarmOut(BaseModel):
     acknowledged_at: datetime | None
     call_count: int
     last_call: CallOut | None
+    incident_id: int | None = None  # bağlı olduğu arıza (arıza süreçleri)
 
 
 class AlarmDetail(AlarmOut):
@@ -110,7 +111,8 @@ def _call_out(c: AlarmCall) -> CallOut:
 def _alarm_out(a: Alarm) -> AlarmOut:
     return AlarmOut(id=a.id, name=a.name, severity=a.severity, summary=a.summary, status=a.status,
                     started_at=a.started_at, acknowledged_by=a.acknowledged_by, acknowledged_at=a.acknowledged_at,
-                    call_count=len(a.calls), last_call=_call_out(a.calls[-1]) if a.calls else None)
+                    call_count=len(a.calls), last_call=_call_out(a.calls[-1]) if a.calls else None,
+                    incident_id=a.incident_id)
 
 
 def _detail(a: Alarm) -> AlarmDetail:

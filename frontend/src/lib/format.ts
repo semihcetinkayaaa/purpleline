@@ -36,6 +36,28 @@ export const CALL_RESULT_LABEL: Record<string, string> = {
   failed: "bağlanamadı",
 };
 
+export const INCIDENT_STATUS: Record<string, { label: string; cls: string }> = {
+  open: { label: "Açık", cls: "bg-danger-soft text-danger" },
+  investigating: { label: "İnceleniyor", cls: "bg-warn-soft text-warn" },
+  resolved: { label: "Çözüldü", cls: "bg-secondary-soft text-secondary" },
+  closed: { label: "Kapandı", cls: "bg-card text-muted" },
+};
+
+export const INCIDENT_SEVERITY: Record<string, { label: string; hint: string; cls: string }> = {
+  sev1: { label: "SEV1", hint: "Kritik: hizmet durdu ya da çok sayıda kullanıcı etkileniyor", cls: "bg-danger text-background" },
+  sev2: { label: "SEV2", hint: "Yüksek: önemli bir özellik bozuk ya da ciddi yavaşlık", cls: "bg-warn-soft text-warn" },
+  sev3: { label: "SEV3", hint: "Düşük: sınırlı etki", cls: "bg-card text-muted" },
+};
+
+export const PARTICIPANT_STATUS: Record<string, { label: string; cls: string }> = {
+  added: { label: "Çağrılmadı", cls: "bg-card text-muted" },
+  calling: { label: "SERA arıyor…", cls: "bg-brand-soft text-brand" },
+  joined: { label: "Hatta", cls: "bg-secondary-soft text-secondary" },
+  left: { label: "Hattan ayrıldı", cls: "bg-card text-muted" },
+  declined: { label: "Katılamıyor", cls: "bg-warn-soft text-warn" },
+  unreached: { label: "Ulaşılamadı", cls: "bg-danger-soft text-danger" },
+};
+
 export const SEVERITY: Record<string, { label: string; cls: string }> = {
   kritik: { label: "Kritik", cls: "bg-danger text-background" },
   uyari: { label: "Uyarı", cls: "bg-warn-soft text-warn" },

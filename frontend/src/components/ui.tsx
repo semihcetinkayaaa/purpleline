@@ -59,6 +59,7 @@ export function TeamTabs({ slug, isAdmin }: { slug: string; isAdmin: boolean }) 
   const tabs = [
     { href: base, label: "Nöbet" },
     { href: `${base}/alarmlar`, label: "Alarmlar" },
+    { href: `${base}/arizalar`, label: "Arızalar" },
     { href: `${base}/uyeler`, label: "Üyeler" },
     ...(isAdmin
       ? [

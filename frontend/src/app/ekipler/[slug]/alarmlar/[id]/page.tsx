@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ApiError, getAlarm } from "@/lib/api";
+import { LinkToIncidentForm, OpenFromAlarm } from "@/components/incident";
+import { ApiError, getAlarm, getIncidents } from "@/lib/api";
 import { ALARM_STATUS, CALL_RESULT_LABEL, OUTCOME_LABEL, SEVERITY, fmtDateTime, seconds } from "@/lib/format";
 import { loadTeam } from "@/lib/team";
 
@@ -34,6 +35,7 @@ async function AlarmDetailView({ params }: { params: Promise<{ slug: string; id:
     if (e instanceof ApiError && e.status === 404) notFound();
     throw e;
   }
+  const active = a.incident_id ? null : await getIncidents(token, slug, "aktif");
   const tz = team.timezone;
   const st = ALARM_STATUS[a.status];
   const sev = SEVERITY[a.severity] ?? SEVERITY.bilgi;
@@ -62,6 +64,22 @@ async function AlarmDetailView({ params }: { params: Promise<{ slug: string; id:
           </p>
         )}
         {a.status === "unreached" && <p className="text-sm font-semibold text-danger">Arama sırasındaki kimseye ulaşılamadı.</p>}
+        <div className="flex flex-col gap-3 border-t border-line pt-3">
+          {a.incident_id ? (
+            <Link href={`/ekipler/${slug}/arizalar/${a.incident_id}`} className="text-sm font-semibold text-brand hover:underline">
+              Bu alarm #{a.incident_id} numaralı arızanın parçası → Arızaya git
+            </Link>
+          ) : (
+            <>
+              <p className="text-sm text-muted">
+                Alarm bir arızaya dönüştüyse arıza açın: katılımcıları SERA ile kriz hattına çağırabilir, süreci tek yerden
+                yönetebilirsiniz.
+              </p>
+              <OpenFromAlarm slug={slug} alarmId={a.id} defaultSeverity={a.severity === "kritik" ? "sev1" : "sev2"} />
+              <LinkToIncidentForm slug={slug} alarmId={a.id} incidents={(active?.items ?? []).map((x) => ({ id: x.id, title: x.title }))} />
+            </>
+          )}
+        </div>
       </section>
 
       <section>

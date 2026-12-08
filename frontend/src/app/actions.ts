@@ -268,3 +268,172 @@ export async function revokeTokenAction(slug: string, id: number): Promise<FormS
   refresh();
   return {};
 }
+
+// --------------------------------------------------------------------------- arıza süreçleri
+
+const incidentPath = (slug: string, id: number) => `${teamPath(slug)}/arizalar/${id}`;
+const SEVERITIES = ["sev1", "sev2", "sev3"] as const;
+const asSeverity = (v: string) => (SEVERITIES.includes(v as (typeof SEVERITIES)[number]) ? (v as api.IncidentSeverity) : "sev2");
+
+export async function createIncidentAction(slug: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const token = await requireToken();
+  const values = { title: str(fd, "title"), summary: str(fd, "summary"), severity: str(fd, "severity"), commander: str(fd, "commander") };
+  if (values.title.length < 2) return { values, error: "Arıza için kısa bir başlık yazın." };
+  let id: number;
+  try {
+    id = (
+      await api.createIncident(token, slug, {
+        title: values.title,
+        severity: asSeverity(values.severity),
+        summary: values.summary || undefined,
+        commander_id: values.commander ? Number(values.commander) : undefined,
+      })
+    ).id;
+  } catch (e) {
+    return { values, error: message(e, "Arıza açılamadı.") };
+  }
+  redirect(incidentPath(slug, id));
+}
+
+/** Alarm ayrıntısındaki "Arıza aç": alarmın bilgileriyle arıza açar ve arızaya gider. */
+export async function openIncidentFromAlarmAction(slug: string, alarmId: number, severity: string): Promise<FormState> {
+  const token = await requireToken();
+  let id: number;
+  try {
+    id = (await api.createIncident(token, slug, { alarm_id: alarmId, severity: asSeverity(severity) })).id;
+  } catch (e) {
+    return { error: message(e, "Arıza açılamadı.") };
+  }
+  redirect(incidentPath(slug, id));
+}
+
+export async function updateIncidentAction(slug: string, id: number, _prev: FormState, fd: FormData): Promise<FormState> {
+  const token = await requireToken();
+  const data: api.IncidentPatch = {};
+  for (const key of ["title", "summary", "root_cause", "resolution", "follow_ups"] as const) {
+    if (fd.has(key)) data[key] = str(fd, key);
+  }
+  if (fd.has("severity")) data.severity = asSeverity(str(fd, "severity"));
+  if (fd.has("status")) data.status = str(fd, "status") as api.IncidentStatus;
+  if (fd.has("commander") && str(fd, "commander")) data.commander_id = Number(str(fd, "commander"));
+  try {
+    await api.updateIncident(token, slug, id, data);
+  } catch (e) {
+    return { error: message(e, "Arıza güncellenemedi.") };
+  }
+  refresh();
+  return { ok: "Kaydedildi." };
+}
+
+export async function setIncidentStatusAction(slug: string, id: number, status: api.IncidentStatus): Promise<FormState> {
+  const token = await requireToken();
+  try {
+    await api.updateIncident(token, slug, id, { status });
+  } catch (e) {
+    return { error: message(e, "Durum değiştirilemedi.") };
+  }
+  refresh();
+  return {};
+}
+
+export async function deleteIncidentAction(slug: string, id: number): Promise<FormState> {
+  const token = await requireToken();
+  try {
+    await api.deleteIncident(token, slug, id);
+  } catch (e) {
+    return { error: message(e, "Arıza silinemedi.") };
+  }
+  redirect(`${teamPath(slug)}/arizalar`);
+}
+
+export async function addIncidentNoteAction(slug: string, id: number, _prev: FormState, fd: FormData): Promise<FormState> {
+  const token = await requireToken();
+  const text = str(fd, "text");
+  if (!text) return { error: "Not boş olamaz." };
+  try {
+    await api.addIncidentNote(token, slug, id, text);
+  } catch (e) {
+    return { values: { text }, error: message(e, "Not eklenemedi.") };
+  }
+  refresh();
+  return { ok: "Not eklendi." };
+}
+
+export async function addParticipantAction(slug: string, id: number, _prev: FormState, fd: FormData): Promise<FormState> {
+  const token = await requireToken();
+  const userId = Number(str(fd, "user_id"));
+  if (!userId) return { error: "Bir kişi seçin." };
+  try {
+    await api.addIncidentParticipant(token, slug, id, { user_id: userId, role: str(fd, "role") || undefined });
+  } catch (e) {
+    return { error: message(e, "Katılımcı eklenemedi.") };
+  }
+  refresh();
+  return { ok: "Eklendi." };
+}
+
+export async function removeParticipantAction(slug: string, id: number, pid: number): Promise<FormState> {
+  const token = await requireToken();
+  try {
+    await api.removeIncidentParticipant(token, slug, id, pid);
+  } catch (e) {
+    return { error: message(e, "Katılımcı çıkarılamadı.") };
+  }
+  refresh();
+  return {};
+}
+
+export async function callParticipantsAction(
+  slug: string,
+  id: number,
+  participantIds: number[] | null,
+  direct: boolean,
+): Promise<FormState> {
+  const token = await requireToken();
+  try {
+    await api.callIncidentParticipants(token, slug, id, { ...(participantIds ? { participant_ids: participantIds } : {}), direct });
+  } catch (e) {
+    return { error: message(e, "Çağrı başlatılamadı.") };
+  }
+  refresh();
+  return {};
+}
+
+export async function bridgeControlAction(
+  slug: string,
+  id: number,
+  pid: number,
+  action: "mute" | "unmute" | "remove",
+): Promise<FormState> {
+  const token = await requireToken();
+  try {
+    await api.bridgeControl(token, slug, id, pid, action);
+  } catch (e) {
+    return { error: message(e, "İşlem yapılamadı.") };
+  }
+  refresh();
+  return {};
+}
+
+export async function unlinkAlarmAction(slug: string, id: number, alarmId: number): Promise<FormState> {
+  const token = await requireToken();
+  try {
+    await api.unlinkIncidentAlarm(token, slug, id, alarmId);
+  } catch (e) {
+    return { error: message(e, "Alarm ayrılamadı.") };
+  }
+  refresh();
+  return {};
+}
+
+export async function linkAlarmToIncidentAction(slug: string, alarmId: number, _prev: FormState, fd: FormData): Promise<FormState> {
+  const token = await requireToken();
+  const id = Number(str(fd, "incident"));
+  if (!id) return { error: "Bir arıza seçin." };
+  try {
+    await api.linkIncidentAlarm(token, slug, id, alarmId);
+  } catch (e) {
+    return { error: message(e, "Alarm arızaya bağlanamadı.") };
+  }
+  redirect(incidentPath(slug, id));
+}

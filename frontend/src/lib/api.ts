@@ -83,9 +83,69 @@ export type Alarm = {
   acknowledged_at: string | null;
   call_count: number;
   last_call: AlarmCall | null;
+  incident_id: number | null;
 };
 
 export type AlarmDetail = Alarm & { calls: AlarmCall[] };
+
+export type IncidentSeverity = "sev1" | "sev2" | "sev3";
+export type IncidentStatus = "open" | "investigating" | "resolved" | "closed";
+export type IncidentFilter = "aktif" | "hepsi" | IncidentStatus;
+export type ParticipantStatus = "added" | "calling" | "joined" | "left" | "declined" | "unreached";
+
+export type Incident = {
+  id: number;
+  title: string;
+  severity: IncidentSeverity;
+  status: IncidentStatus;
+  summary: string | null;
+  commander: { id: number; name: string } | null;
+  started_at: string;
+  resolved_at: string | null;
+  closed_at: string | null;
+  participant_count: number;
+  joined_count: number;
+  alarm_count: number;
+};
+
+export type IncidentParticipant = {
+  id: number;
+  user_id: number;
+  name: string;
+  phone: string | null;
+  has_phone: boolean;
+  role: string | null;
+  status: ParticipantStatus;
+  note: string | null;
+  muted: boolean;
+  called_at: string | null;
+  joined_at: string | null;
+  left_at: string | null;
+};
+
+export type IncidentEvent = { id: number; kind: string; text: string; actor: string | null; at: string };
+
+export type IncidentDetail = Incident & {
+  root_cause: string | null;
+  resolution: string | null;
+  follow_ups: string | null;
+  participants: IncidentParticipant[];
+  events: IncidentEvent[];
+  alarms: { id: number; name: string; severity: string; status: AlarmStatus; started_at: string }[];
+  bridge_available: boolean;
+};
+
+export type IncidentPage = { items: Incident[]; total: number; counts: Record<IncidentStatus, number> };
+export type IncidentPatch = Partial<{
+  title: string;
+  severity: IncidentSeverity;
+  status: IncidentStatus;
+  summary: string;
+  commander_id: number;
+  root_cause: string;
+  resolution: string;
+  follow_ups: string;
+}>;
 export type AlarmPage = { items: Alarm[]; total: number; counts: Record<AlarmStatus, number> };
 export type AlarmSort = "yeni" | "eski" | "onem";
 export type AlarmFilter = "hepsi" | AlarmStatus;
@@ -219,3 +279,38 @@ export const getAlarms = (token: string, slug: string, opts: { durum: AlarmFilte
 export const getAlarm = (token: string, slug: string, id: number) => json<AlarmDetail>(`${t(slug)}/alarms/${id}`, { token });
 export const revokeToken = (token: string, slug: string, id: number) =>
   send(`${t(slug)}/tokens/${id}`, { method: "DELETE", token });
+
+// --------------------------------------------------------------------------- arıza süreçleri
+
+const inc = (slug: string, id?: number) => `${t(slug)}/incidents${id ? `/${id}` : ""}`;
+
+export const getIncidents = (token: string, slug: string, durum: IncidentFilter) =>
+  json<IncidentPage>(`${inc(slug)}${q({ durum })}`, { token });
+export const getIncident = (token: string, slug: string, id: number) => json<IncidentDetail>(inc(slug, id), { token });
+export const createIncident = (
+  token: string,
+  slug: string,
+  data: { title?: string; severity: IncidentSeverity; summary?: string; alarm_id?: number; commander_id?: number },
+) => json<IncidentDetail>(inc(slug), { method: "POST", token, body: body(data) });
+export const updateIncident = (token: string, slug: string, id: number, data: IncidentPatch) =>
+  json<IncidentDetail>(inc(slug, id), { method: "PATCH", token, body: body(data) });
+export const deleteIncident = (token: string, slug: string, id: number) =>
+  send(inc(slug, id), { method: "DELETE", token });
+export const addIncidentNote = (token: string, slug: string, id: number, text: string) =>
+  json<IncidentDetail>(`${inc(slug, id)}/notes`, { method: "POST", token, body: body({ text }) });
+export const addIncidentParticipant = (token: string, slug: string, id: number, data: { user_id: number; role?: string }) =>
+  json<IncidentDetail>(`${inc(slug, id)}/participants`, { method: "POST", token, body: body(data) });
+export const removeIncidentParticipant = (token: string, slug: string, id: number, pid: number) =>
+  json<IncidentDetail>(`${inc(slug, id)}/participants/${pid}`, { method: "DELETE", token });
+export const linkIncidentAlarm = (token: string, slug: string, id: number, alarmId: number) =>
+  json<IncidentDetail>(`${inc(slug, id)}/alarms/${alarmId}`, { method: "POST", token });
+export const unlinkIncidentAlarm = (token: string, slug: string, id: number, alarmId: number) =>
+  json<IncidentDetail>(`${inc(slug, id)}/alarms/${alarmId}`, { method: "DELETE", token });
+export const callIncidentParticipants = (
+  token: string,
+  slug: string,
+  id: number,
+  data: { participant_ids?: number[]; direct?: boolean },
+) => json<IncidentDetail>(`${inc(slug, id)}/call`, { method: "POST", token, body: body(data) });
+export const bridgeControl = (token: string, slug: string, id: number, pid: number, action: "mute" | "unmute" | "remove") =>
+  json<IncidentDetail>(`${inc(slug, id)}/participants/${pid}/bridge`, { method: "POST", token, body: body({ action }) });
