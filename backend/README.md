@@ -61,6 +61,16 @@ Değişiklik yapan araçlar önce `onaylandi=false` ile ne yapılacağını söy
 `onaylandi=true` ile tekrar çağırır. Her değişiklik "MCP · <anahtar adı>" olarak kayda geçer. İzinler
 Purpleline > Entegrasyon'da anahtar başına açılır (varsayılan: sadece okuma).
 
+## Şifre sıfırlama (sunucuda)
+
+Coolify > purpleline-api > Terminal:
+
+```bash
+python -m purpleline_api.yonetim sifre-sifirla --eposta ad@ornek.com
+```
+
+Yeni şifre görünmeden iki kez sorulur; hesap kilidi kaldırılır, açık oturumlar kapatılır.
+
 ## Testler
 
 Testler gerçek bir PostgreSQL veritabanı ister (`TEST_DATABASE_URL`, adı `_test` ile bitmeli;
