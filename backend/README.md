@@ -43,6 +43,8 @@ Kriz hattı için üç ortam değişkeni gerekir (biri boşsa arıza kaydı yine
 | `SERA_URL` | `https://sera.semihcetinkaya.tech` |
 | `SERA_API_TOKEN` | SERA'nın `SERA_API_TOKEN` değeri |
 | `PUBLIC_API_URL` | Bu API'nin dış adresi, ör. `https://purpleline-api.semihcetinkaya.tech` (SERA bildirimleri buraya gönderir) |
+| `SERA_AGENT_ID` | Kriz hattı aramasını yapacak SERA agent'ının ID'si (SERA paneli → Agentlar) |
+| `SERA_KANAL_ID` | Aramanın yapılacağı SERA telefon kanalının ID'si (SERA paneli → Kanallar) |
 
 ## Purpleline MCP (yapay zekâ / sesli asistan)
 

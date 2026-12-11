@@ -22,6 +22,8 @@ def sera(monkeypatch):
     monkeypatch.setattr(incidents, "_sera", sahte)
     monkeypatch.setattr(settings, "sera_url", "https://sera.ornek")
     monkeypatch.setattr(settings, "sera_api_token", "t" * 40)
+    monkeypatch.setattr(settings, "sera_agent_id", 3)
+    monkeypatch.setattr(settings, "sera_kanal_id", 2)
     monkeypatch.setattr(settings, "public_api_url", "https://api.ornek")
     return istekler
 
@@ -118,6 +120,7 @@ def test_bridge_call_and_sera_callbacks(client, make_user, sera):
     burak = next(x for x in davetler if x["kisi_adi"] == "Burak")
     assert burak["telefon"] == "+905551112244" and burak["oda"] == f"pl-1-{i['id']}"
     assert burak["kriz"]["onem"] == "kritik" and burak["kriz"]["rol"] == "Ödeme uzmanı" and burak["dogrudan"] is False
+    assert burak["agent_id"] == 3 and burak["kanal_id"] == 2  # SERA'da varsayılan yok: ikisi de gönderilir
     token = re.search(r"/incident-callbacks/([A-Za-z0-9_-]+)$", burak["geri_bildirim_url"]).group(1)
     # zaten aranan kişiyi yeniden çağırmak: kimse kalmadı
     assert client.post(f"{base}/call", headers=owner, json={}).status_code == 409

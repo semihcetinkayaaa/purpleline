@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     # Arıza süreçleri: kriz hattı (SERA). Üçü de doluysa katılımcılar SERA ile telefonla çağrılır.
     sera_url: str = ""  # ör. https://sera.semihcetinkaya.tech
     sera_api_token: str = ""  # SERA'nın SERA_API_TOKEN değeri
+    # Kriz hattı aramasını yapacak SERA agent'ı ve telefon kanalı (SERA paneli: Agentlar / Kanallar, # ile)
+    sera_agent_id: int | None = None
+    sera_kanal_id: int | None = None
     # Bu API'nin dışarıdan erişilen adresi: SERA katılım durumunu buraya bildirir
     public_api_url: str = ""  # ör. https://purpleline-api.semihcetinkaya.tech
 

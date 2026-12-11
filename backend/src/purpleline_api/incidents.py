@@ -528,6 +528,8 @@ def call_to_bridge(session: Session, i: Incident, hedef: list[IncidentParticipan
                 "rol": p.role or "",
             },
             "geri_bildirim_url": f"{settings.public_api_url.rstrip('/')}/api/v1/incident-callbacks/{anahtar}",
+            **({"agent_id": settings.sera_agent_id} if settings.sera_agent_id else {}),
+            **({"kanal_id": settings.sera_kanal_id} if settings.sera_kanal_id else {}),
         }
         try:
             sonuc = _sera("POST", "/api/v1/kriz/davetler", istek)
